@@ -1,0 +1,136 @@
+// =========================================================================
+// SCS-CN RUNOFF HAZARD MODEL & NDWI WATER DYNAMICS (STAGE 2)
+// =========================================================================
+
+// 1. Study Area Definition
+var aoi = typeof aoi !== 'undefined' ? aoi : ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Normalization Helper Function
+var minMaxNorm = function(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  return (positiveRelationship ? norm : ee.Image(1).subtract(norm)).unmask(0.5);
+};
+
+// -------------------------------------------------------------------------
+// 2. NDWI (NORMALIZED DIFFERENCE WATER INDEX) FROM SENTINEL-2
+// -------------------------------------------------------------------------
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+  .filterBounds(aoi)
+  .filterDate('2025-01-01', '2025-10-31')
+  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 35))
+  .median()
+  .clip(aoi);
+
+// McFeeters NDWI: (Green - NIR) / (Green + NIR) -> (B3 - B8) / (B3 + B8)
+var ndwi = s2.normalizedDifference(['B3', 'B8']).unmask(-0.5).rename('NDWI');
+
+// Standardized NDWI: Positive values indicate surface water bodies & saturated sinks
+var normNdwi = minMaxNorm(ndwi, -0.4, 0.4, true).rename('Norm_NDWI');
+
+// -------------------------------------------------------------------------
+// 3. SCS-CN SURFACE RUNOFF HAZARD MODEL
+// -------------------------------------------------------------------------
+// A. Precipitation (Monsoon Seasonal Accumulation - CHIRPS)
+var rainfall = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
+  .filterBounds(aoi)
+  .filterDate('2025-06-01', '2025-09-30')
+  .sum()
+  .unmask(700)
+  .clip(aoi)
+  .rename('Precipitation'); // Total precipitation P in mm
+
+// B. Ingest ESA WorldCover Land Cover
+var lulc = ee.ImageCollection('ESA/WorldCover/v100')
+  .filterBounds(aoi)
+  .first()
+  .clip(aoi);
+
+// C. Dynamic Curve Number (CN) Mapping based on LULC classes
+// Class 10: Tree cover (CN ~ 55)
+// Class 20: Shrubland (CN ~ 65)
+// Class 30: Grassland (CN ~ 70)
+// Class 40: Cropland (CN ~ 75)
+// Class 50: Built-up / Impervious (CN ~ 90)
+// Class 60: Bare / Sparse vegetation (CN ~ 77)
+// Class 80: Permanent Water (CN ~ 100)
+// Class 90: Herbaceous wetland (CN ~ 80)
+var cn = ee.Image(70) // Default fallback CN
+  .where(lulc.eq(10), 55)
+  .where(lulc.eq(20), 65)
+  .where(lulc.eq(30), 70)
+  .where(lulc.eq(40), 75)
+  .where(lulc.eq(50), 90)
+  .where(lulc.eq(60), 77)
+  .where(lulc.eq(80), 98)
+  .where(lulc.eq(90), 80)
+  .rename('CurveNumber');
+
+// D. Potential Maximum Retention S (in mm): S = (25400 / CN) - 254
+var S = ee.Image(25400).divide(cn).subtract(254).rename('PotentialRetention');
+
+// E. Initial Abstraction Ia = 0.2 * S
+var Ia = S.multiply(0.2);
+
+// F. Direct Runoff Depth Q (in mm): Q = (P - Ia)^2 / (P - Ia + S) for P > Ia
+var numerator = rainfall.subtract(Ia).pow(2);
+var denominator = rainfall.subtract(Ia).add(S);
+var runoffQ = numerator.divide(denominator)
+  .where(rainfall.lte(Ia), 0)
+  .rename('RunoffDepth_Q')
+  .clip(aoi);
+
+// G. Min-Max Normalization: High Runoff Potential = High NBS Hazard Priority
+var normRunoffHazard = minMaxNorm(runoffQ, 100, 700, true).rename('Norm_RunoffHazard');
+
+// -------------------------------------------------------------------------
+// 4. MAP VISUALIZATIONS
+// -------------------------------------------------------------------------
+// NDWI palette: Brown/Tan (dry) -> White -> Cyan/Blue (water ponds)
+var ndwiPalette = ['#8c510a', '#d8b365', '#f6e8c3', '#c7eae5', '#5ab4ac', '#01665e'];
+Map.addLayer(ndwi, {min: -0.4, max: 0.4, palette: ndwiPalette}, 'NDWI (Water/Moisture)', false);
+
+// Runoff Hazard palette: Low runoff (light yellow) -> High runoff hazard (dark purple/red)
+var runoffPalette = ['#ffffb2', '#fecc5c', '#fd8d3c', '#f03b20', '#bd0026'];
+Map.addLayer(runoffQ, {min: 150, max: 650, palette: runoffPalette}, 'SCS Runoff Depth Q (mm)', true);
+Map.addLayer(normRunoffHazard, {min: 0.1, max: 0.9, palette: runoffPalette}, 'Normalized Runoff Hazard Score', false);
+
+// -------------------------------------------------------------------------
+// 5. TASK PANEL EXPORT DISPATCH
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Task 1: SCS Runoff Depth Raster (mm)
+Export.image.toDrive({
+  image: runoffQ,
+  description: 'Hyderabad_SCS_Runoff_Depth_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 2: Standardized Runoff Hazard Criterion Raster (0-1)
+Export.image.toDrive({
+  image: normRunoffHazard,
+  description: 'Hyderabad_Norm_Runoff_Hazard_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 3: Sentinel-2 NDWI Raster (10m)
+Export.image.toDrive({
+  image: ndwi,
+  description: 'Hyderabad_NDWI_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('⚙️ Tasks registered. Open the "Tasks" panel on the upper-right to run exports for Runoff & NDWI.');
