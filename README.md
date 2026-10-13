@@ -33,19 +33,19 @@
 
 ## 📖 Table of Contents
 
-1. [Executive Summary & Core Concept](#1-executive-summary--core-concept)
-2. [Key Deviations from Inception Report](#2-key-deviations-from-inception-report)
-3. [System Architecture & Workflow](#3-system-architecture--workflow)
-4. [Master 24-Layer Multi-Criteria Matrix](#4-master-24-layer-multi-criteria-matrix)
-5. [AHP Mathematical Grounding & Consistency Metrics](#5-ahp-mathematical-grounding--consistency-metrics)
-6. [Interactive Web App Features](#6-interactive-web-app-features)
-7. [Sustainability, Adoption & Policy Integration](#7-sustainability-adoption--policy-integration)
-8. [Team Learnings & Key Insights](#8-team-learnings--key-insights)
-9. [Open Source Licensing & Data Attribution](#9-open-source-licensing--data-attribution)
+1. [Executive Summary & Core Concept](#executive-summary)
+2. [Key Deviations from Inception Report](#key-deviations)
+3. [System Architecture & Workflow](#system-architecture)
+4. [Master 24-Layer Multi-Criteria Matrix](#master-matrix)
+5. [AHP Mathematical Grounding & Consistency Metrics](#ahp-metrics)
+6. [Interactive Web App Features](#web-app)
+7. [Sustainability, Adoption & Policy Integration](#sustainability)
+8. [Team Learnings & Key Insights](#team-learnings)
+9. [Open Source Licensing & Data Attribution](#licensing)
 
 ---
 
-## 🎯 1. Executive Summary & Core Concept
+<h2 id="executive-summary">🎯 1. Executive Summary & Core Concept</h2>
 
 Rapid urbanization across **Hyderabad** has replaced natural permeable catchments, wetlands, and open spaces with dense concrete surfaces. During monsoon cloudbursts, this loss of surface infiltration can contribute to flash waterlogging and overwhelm municipal drainage channels.
 
@@ -67,7 +67,7 @@ Feasibility (25%) ──────┘      Min-Max Normalization
 
 ---
 
-## 🔄 2. Key Deviations from Inception Report
+<h2 id="key-deviations">🔄 2. Key Deviations from Inception Report</h2>
 
 During development, the team refined the framework to improve academic rigor, spatial detail, and municipal policy relevance.
 
@@ -81,7 +81,7 @@ During development, the team refined the framework to improve academic rigor, sp
 
 ---
 
-## 📐 3. System Architecture & Workflow
+<h2 id="system-architecture">📐 3. System Architecture & Workflow</h2>
 
 The methodology connects cloud-based satellite data ingestion, automated raster processing, AHP matrix validation, and multi-platform output delivery.
 
@@ -122,7 +122,7 @@ The methodology connects cloud-based satellite data ingestion, automated raster 
 
 ---
 
-## 📊 4. Master 24-Layer Multi-Criteria Matrix
+<h2 id="master-matrix">📊 4. Master 24-Layer Multi-Criteria Matrix</h2>
 
 Each raster criterion is reclassified to a **1–5 priority scale**, where 1 represents very low priority and 5 represents very high priority. The framework references NDMA, URDPFI, WHO, and Telangana WALTA Act guidance where applicable. Thresholds should be interpreted in the context of the source data and the study area.
 
@@ -173,7 +173,7 @@ Each raster criterion is reclassified to a **1–5 priority scale**, where 1 rep
 
 ---
 
-## 🧮 5. AHP Mathematical Grounding and Consistency Metrics
+<h2 id="ahp-metrics">🧮 5. AHP Mathematical Grounding & Consistency Metrics</h2>
 
 Each pairwise comparison matrix was evaluated using the **principal eigenvector method**.
 
@@ -205,7 +205,7 @@ Here, $n$ is the matrix dimension, $CI$ is the Consistency Index, $RI$ is the Ra
 
 ---
 
-## 🖥️ 6. Interactive Web App Features
+<h2 id="web-app">🖥️ 6. Interactive Web App Features</h2>
 
 The standalone **Google Earth Engine web application** provides an interactive experience for judges, city officials, and the public.
 
@@ -224,7 +224,7 @@ The standalone **Google Earth Engine web application** provides an interactive e
 
 ---
 
-## 🏛️ 7. Sustainability, Adoption and Policy Integration
+<h2 id="sustainability">🏛️ 7. Sustainability, Adoption & Policy Integration</h2>
 
 For the tool to create lasting value, it needs to fit local planning and governance workflows.
 
@@ -235,7 +235,7 @@ For the tool to create lasting value, it needs to fit local planning and governa
 
 ---
 
-## 💡 8. Team Learnings and Key Insights
+<h2 id="team-learnings">💡 8. Team Learnings & Key Insights</h2>
 
 - **Move beyond raw risk mapping:** A key insight from Code4Nature was the shift from asking “where might flooding occur?” to also asking “where could green infrastructure be feasible?” Combining hazard information with intervention feasibility can make the results more useful for urban planning.
 - **Curve Number modeling and rainfall:** Accounting for soil and land-cover characteristics through the USDA SCS Curve Number method can provide more information about runoff generation than rainfall data alone. Results still depend on the quality of the inputs and assumptions.
@@ -243,7 +243,7 @@ For the tool to create lasting value, it needs to fit local planning and governa
 
 ---
 
-## ⚖️ 9. Open Source Licensing and Data Attribution
+<h2 id="licensing">⚖️ 9. Open Source Licensing & Data Attribution</h2>
 
 ### Licensing terms
 
