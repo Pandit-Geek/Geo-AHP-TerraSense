@@ -94,17 +94,17 @@ The methodology connects cloud-based satellite data ingestion, automated raster 
                                       |
                                       v
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ STAGE 2: AUTOMATED FEATURE PREPROCESSING                                   │
+│ STAGE 2: AUTOMATED FEATURE PREPROCESSING                                  │
 │ Terrain: slope and log flow accumulation                                  │
 │ Hydrology: SCS direct runoff and NDWI                                     │
-│ Spectral: NDBI impervious mask and land surface temperature (°C)           │
+│ Spectral: NDBI impervious mask and land surface temperature (°C)          │
 │ Soil: OpenLandMap ISRIC soil texture converted to HSG                     │
 │ Buffers: waterbodies, roads, railways, slums, schools, hospitals and parks│
 └───────────────────────────────────────────────────────────────────────────┘
                                       |
                                       v
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ STAGE 3: GEE-AHP DECISION AND VALIDATION ENGINE                            │
+│ STAGE 3: GEE-AHP DECISION AND VALIDATION ENGINE                           │
 │ 1. Reclassify continuous rasters to a 1–5 priority scale                  │
 │ 2. Calculate eigenvector weights and the maximum eigenvalue (lambda max)  │
 │ 3. Validate the Consistency Index (CI) and Ratio (CR < 0.10)              │
@@ -114,7 +114,7 @@ The methodology connects cloud-based satellite data ingestion, automated raster 
                                       |
                                       v
 ┌───────────────────────────────────────────────────────────────────────────┐
-│ STAGE 4: INTERACTIVE GIS AND MULTI-FORMAT DELIVERY                         │
+│ STAGE 4: INTERACTIVE GIS AND MULTI-FORMAT DELIVERY                        │
 │ Public web app with live sliders | Direct GeoTIFF browser downloads       │
 │ Background Google Drive exports | ArcGIS Pro / QGIS layout templates      │
 └───────────────────────────────────────────────────────────────────────────┘
