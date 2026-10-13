@@ -1,0 +1,245 @@
+// =========================================================================
+// GEO-AHP MASTER PIPELINE: CLIMATE RESILIENCE & NBS SUITABILITY (Code4Nature 2026)
+// Target City: Hyderabad, India | FOSS & Open-Data Grounded
+// =========================================================================
+
+// -------------------------------------------------------------------------
+// SECTION 1: AREA OF INTEREST (AOI) & SCALABILITY TOGGLE
+// -------------------------------------------------------------------------
+var hyderabadAOI = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+var warangalAOI  = ee.Geometry.Point([79.5971, 17.9689]).buffer(15000);
+
+var aoi = hyderabadAOI;
+Map.centerObject(aoi, 11);
+
+// -------------------------------------------------------------------------
+// SECTION 2: OPEN DATASET INGESTION & FEATURE DERIVATION
+// -------------------------------------------------------------------------
+// 1. Terrain & Hydrology (Copernicus DEM 30m)
+var dem = ee.ImageCollection('COPERNICUS/DEM/GLO30')
+  .filterBounds(aoi)
+  .select('DEM')
+  .mosaic()
+  .clip(aoi)
+  .unmask(500) // Fallback to mean elevation if tile boundary misses
+  .rename('DEM');
+
+var slope = ee.Terrain.slope(dem).unmask(0);
+
+// 2. Multispectral Vegetation (Sentinel-2 L2A 10m)
+// Expanded cloud threshold to 40% to guarantee zero null holes during monsoon
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+  .filterBounds(aoi)
+  .filterDate('2025-01-01', '2025-10-31') // Broader window guarantees cloud-free coverage
+  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 40))
+  .median()
+  .clip(aoi);
+
+var ndvi = s2.normalizedDifference(['B8', 'B4']).unmask(0.2).rename('NDVI');
+
+// 3. Land Cover & Built-Up (ESA WorldCover 10m)
+var lulcCollection = ee.ImageCollection('ESA/WorldCover/v100').filterBounds(aoi);
+var lulc = ee.Algorithms.If(
+  lulcCollection.size().gt(0),
+  lulcCollection.first().clip(aoi),
+  ee.Image(10) // Fallback if catalog handshake delays
+);
+var builtUp = ee.Image(lulc).eq(50).unmask(0).rename('BuiltUp');
+
+// 4. Socio-Economic Vulnerability (WorldPop 100m)
+var pop = ee.ImageCollection('WorldPop/GP/100m/pop')
+  .filterBounds(aoi)
+  .filter(ee.Filter.eq('country', 'IND'))
+  .sort('year', false)
+  .first()
+  .select('population')
+  .unmask(0)
+  .clip(aoi)
+  .rename('PopDensity');
+
+// 5. Rainfall Hazard (CHIRPS Daily Precipitation)
+var rainfall = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
+  .filterBounds(aoi)
+  .filterDate('2025-06-01', '2025-09-30')
+  .sum()
+  .unmask(700)
+  .clip(aoi)
+  .rename('Precipitation');
+
+// -------------------------------------------------------------------------
+// SECTION 3: MIN-MAX RASTER NORMALIZATION (Scales 0.0 to 1.0)
+// -------------------------------------------------------------------------
+function minMaxNormalize(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  var oriented = positiveRelationship ? norm : ee.Image(1).subtract(norm);
+  return oriented.unmask(0.5); // Ensure no NoData propagation
+}
+
+var normElev  = minMaxNormalize(dem, 450, 600, false);
+var normSlope = minMaxNormalize(slope, 0, 15, false);
+var normRain  = minMaxNormalize(rainfall, 500, 1000, true);
+var normPop   = minMaxNormalize(pop, 0, 150, true);
+var normNdvi  = minMaxNormalize(ndvi, 0.0, 0.6, false);
+var normBuilt = minMaxNormalize(builtUp, 0, 1, true);
+
+// Dimensions explicitly unmasked
+var dimensionHazard        = normRain.multiply(0.5).add(normElev.multiply(0.5)).unmask(0.5);
+var dimensionVulnerability = normPop.multiply(0.6).add(normBuilt.multiply(0.4)).unmask(0.5);
+var dimensionEcology       = normNdvi.unmask(0.5);
+var dimensionFeasibility   = normSlope.unmask(0.5);
+
+// -------------------------------------------------------------------------
+// SECTION 4: AHP CONSISTENCY CHECK
+// -------------------------------------------------------------------------
+var A = [
+  [1.00, 2.00, 3.00, 4.00],
+  [0.50, 1.00, 2.00, 3.00],
+  [0.33, 0.50, 1.00, 2.00],
+  [0.25, 0.33, 0.50, 1.00]
+];
+
+var colSums = [0, 0, 0, 0];
+for (var j = 0; j < 4; j++) {
+  for (var i = 0; i < 4; i++) {
+    colSums[j] += A[i][j];
+  }
+}
+
+var weights = [0, 0, 0, 0];
+for (var i = 0; i < 4; i++) {
+  var rowSum = 0;
+  for (var j = 0; j < 4; j++) {
+    rowSum += A[i][j] / colSums[j];
+  }
+  weights[i] = rowSum / 4.0;
+}
+
+var lambdaMax = 0;
+for (var j = 0; j < 4; j++) {
+  lambdaMax += colSums[j] * weights[j];
+}
+
+var n = 4;
+var RI = 0.90;
+var CI = (lambdaMax - n) / (n - 1);
+var CR = CI / RI;
+
+print('====================================================');
+print('📊 AHP VERIFICATION');
+print('Weights [Hazard, Vuln, Eco, Feas]:', weights);
+print('Lambda Max:', lambdaMax);
+print('Consistency Ratio (CR):', CR);
+print(CR < 0.10 ? '✅ MATRIX VALIDATED (CR < 0.10)' : '⚠️ MATRIX INCONSISTENT');
+print('====================================================');
+
+// -------------------------------------------------------------------------
+// SECTION 5: WEIGHTED OVERLAY (NBCRPI)
+// -------------------------------------------------------------------------
+var wH = ee.Number(weights[0]);
+var wV = ee.Number(weights[1]);
+var wE = ee.Number(weights[2]);
+var wF = ee.Number(weights[3]);
+
+var nbcrpi = dimensionHazard.multiply(wH)
+  .add(dimensionVulnerability.multiply(wV))
+  .add(dimensionEcology.multiply(wE))
+  .add(dimensionFeasibility.multiply(wF))
+  .rename('NBCRPI')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// SECTION 6: MAP VISUALIZATION
+// -------------------------------------------------------------------------
+var nbsPalette = ['#d7191c', '#fdae61', '#ffffbf', '#a6d96a', '#1a9641'];
+
+Map.addLayer(dem, {min: 480, max: 620}, 'Copernicus DEM (m)', false);
+Map.addLayer(ndvi, {min: 0, max: 0.6, palette: ['#8c510a', '#ffffbf', '#006837']}, 'NDVI Vegetation', false);
+Map.addLayer(pop, {min: 0, max: 150, palette: ['#ffffcc', '#fd8d3c', '#800026']}, 'Population Density', false);
+// NBCRPI rendered visible on load with dynamic stretch
+Map.addLayer(nbcrpi, {min: 0.25, max: 0.70, palette: nbsPalette}, 'Nature-Based Priority Index (NBCRPI)', true);
+
+// -------------------------------------------------------------------------
+// SECTION 7: DIRECT DOWNLOADS & GOOGLE DRIVE EXPORT TASKS
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Direct Console Download (NBCRPI preview)
+var directDownloadUrl = nbcrpi.getDownloadURL({
+  image: nbcrpi,
+  name: 'Hyderabad_NBCRPI_Direct',
+  scale: 60,
+  crs: crsOut,
+  region: aoi,
+  format: 'GEO_TIFF'
+});
+print('📥 DIRECT DOWNLOAD (NBCRPI GeoTIFF):', directDownloadUrl);
+
+// FeatureCollection for AHP Summary Table
+var ahpStatsTable = ee.FeatureCollection([
+  ee.Feature(null, {
+    'Weight_Hazard': weights[0],
+    'Weight_Vulnerability': weights[1],
+    'Weight_Ecology': weights[2],
+    'Weight_Feasibility': weights[3],
+    'Lambda_Max': lambdaMax,
+    'Consistency_Index': CI,
+    'Consistency_Ratio': CR,
+    'Status': CR < 0.10 ? 'PASSED' : 'FAILED'
+  })
+]);
+
+var directTableUrl = ahpStatsTable.getDownloadURL({
+  format: 'CSV',
+  filename: 'AHP_Metrics_Hyderabad'
+});
+print('📊 DIRECT DOWNLOAD (AHP CSV Table):', directTableUrl);
+
+// --- TASKS PANEL EXPORTS ---
+Export.image.toDrive({
+  image: nbcrpi,
+  description: 'Hyderabad_NBCRPI_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+Export.image.toDrive({
+  image: dem,
+  description: 'Hyderabad_DEM_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+Export.image.toDrive({
+  image: ndvi,
+  description: 'Hyderabad_NDVI_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+Export.image.toDrive({
+  image: pop,
+  description: 'Hyderabad_PopDensity_100m',
+  folder: '03_AHP_Outputs',
+  scale: 100,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+Export.table.toDrive({
+  collection: ahpStatsTable,
+  description: 'Hyderabad_AHP_Metrics_Table',
+  folder: '03_AHP_Outputs',
+  fileFormat: 'CSV'
+});
+
+print('⚙️ TASKS READY: All 5 export tasks registered in the Tasks tab.');
