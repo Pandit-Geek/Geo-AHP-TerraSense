@@ -45,7 +45,8 @@
 
 ---
 
-<h2 id="executive-summary">🎯 1. Executive Summary & Core Concept</h2>
+<a name="executive-summary"></a>
+## 🎯 1. Executive Summary & Core Concept
 
 Rapid urbanization across **Hyderabad** has replaced natural permeable catchments, wetlands, and open spaces with dense concrete surfaces. During monsoon cloudbursts, this loss of surface infiltration can contribute to flash waterlogging and overwhelm municipal drainage channels.
 
@@ -67,7 +68,8 @@ Feasibility (25%) ──────┘      Min-Max Normalization
 
 ---
 
-<h2 id="key-deviations">🔄 2. Key Deviations from Inception Report</h2>
+<a name="key-deviations"></a>
+## 🔄 2. Key Deviations from Inception Report
 
 During development, the team refined the framework to improve academic rigor, spatial detail, and municipal policy relevance.
 
@@ -81,7 +83,8 @@ During development, the team refined the framework to improve academic rigor, sp
 
 ---
 
-<h2 id="system-architecture">📐 3. System Architecture & Workflow</h2>
+<a name="system-architecture"></a>
+## 📐 3. System Architecture & Workflow
 
 The methodology connects cloud-based satellite data ingestion, automated raster processing, AHP matrix validation, and multi-platform output delivery.
 
@@ -122,7 +125,8 @@ The methodology connects cloud-based satellite data ingestion, automated raster 
 
 ---
 
-<h2 id="master-matrix">📊 4. Master 24-Layer Multi-Criteria Matrix</h2>
+<a name="master-matrix"></a>
+## 📊 4. Master 24-Layer Multi-Criteria Matrix
 
 Each raster criterion is reclassified to a **1–5 priority scale**, where 1 represents very low priority and 5 represents very high priority. The framework references NDMA, URDPFI, WHO, and Telangana WALTA Act guidance where applicable. Thresholds should be interpreted in the context of the source data and the study area.
 
@@ -173,7 +177,8 @@ Each raster criterion is reclassified to a **1–5 priority scale**, where 1 rep
 
 ---
 
-<h2 id="ahp-metrics">🧮 5. AHP Mathematical Grounding & Consistency Metrics</h2>
+<a name="ahp-metrics"></a>
+## 🧮 5. AHP Mathematical Grounding & Consistency Metrics
 
 Each pairwise comparison matrix was evaluated using the **principal eigenvector method**.
 
@@ -205,7 +210,8 @@ Here, $n$ is the matrix dimension, $CI$ is the Consistency Index, $RI$ is the Ra
 
 ---
 
-<h2 id="web-app">🖥️ 6. Interactive Web App Features</h2>
+<a name="web-app"></a>
+## 🖥️ 6. Interactive Web App Features
 
 The standalone **Google Earth Engine web application** provides an interactive experience for judges, city officials, and the public.
 
@@ -224,7 +230,8 @@ The standalone **Google Earth Engine web application** provides an interactive e
 
 ---
 
-<h2 id="sustainability">🏛️ 7. Sustainability, Adoption & Policy Integration</h2>
+<a name="sustainability"></a>
+## 🏛️ 7. Sustainability, Adoption & Policy Integration
 
 For the tool to create lasting value, it needs to fit local planning and governance workflows.
 
@@ -235,7 +242,8 @@ For the tool to create lasting value, it needs to fit local planning and governa
 
 ---
 
-<h2 id="team-learnings">💡 8. Team Learnings & Key Insights</h2>
+<a name="team-learnings"></a>
+## 💡 8. Team Learnings & Key Insights
 
 - **Move beyond raw risk mapping:** A key insight from Code4Nature was the shift from asking “where might flooding occur?” to also asking “where could green infrastructure be feasible?” Combining hazard information with intervention feasibility can make the results more useful for urban planning.
 - **Curve Number modeling and rainfall:** Accounting for soil and land-cover characteristics through the USDA SCS Curve Number method can provide more information about runoff generation than rainfall data alone. Results still depend on the quality of the inputs and assumptions.
@@ -243,7 +251,8 @@ For the tool to create lasting value, it needs to fit local planning and governa
 
 ---
 
-<h2 id="licensing">⚖️ 9. Open Source Licensing & Data Attribution</h2>
+<a name="licensing"></a>
+## ⚖️ 9. Open Source Licensing & Data Attribution
 
 ### Licensing terms
 
