@@ -1,0 +1,56 @@
+// 1. Load your uploaded asset
+var hyderabadAoi = ee.FeatureCollection('projects/code4nature/assets/Hyderabad_Buffer_12Km');
+
+// 2. Load Google Open Buildings V3
+var buildings = ee.FeatureCollection('GOOGLE/Research/open-buildings/v3/polygons');
+
+// 3. Filter buildings strictly within your buffer asset and set confidence threshold
+var aoiBuildings = buildings
+  .filterBounds(hyderabadAoi)
+  .filter(ee.Filter.gte('confidence', 0.70));
+
+// -------------------------------------------------------------
+// MAP VISUALIZATION
+// -------------------------------------------------------------
+// Center view on your uploaded buffer
+Map.centerObject(hyderabadAoi, 11);
+
+// Add the 12 km buffer boundary outline
+Map.addLayer(hyderabadAoi.style({color: 'red', width: 2, fillColor: '00000000'}), {}, 'Hyderabad 12km Buffer');
+
+// Fast vector tiles visualization
+var fvLayer = ui.Map.FeatureViewLayer('GOOGLE/Research/open-buildings/v3/polygons_FeatureView');
+fvLayer.setVisParams({
+  rules: [{
+    filter: ee.Filter.gte('confidence', 0.70),
+    color: '#00FF00',
+    polygonFillOpacity: 0.6
+  }]
+});
+fvLayer.setName('Open Buildings (Green)');
+Map.add(fvLayer);
+
+// -------------------------------------------------------------
+// PREPARE FOR SHAPEFILE (SHP) EXPORT
+// -------------------------------------------------------------
+// Enforce EPSG:4326 geometry and shorten attribute keys to <=10 characters for DBF compatibility
+var exportReadyBuildings = aoiBuildings.map(function(feat) {
+  var geom = feat.geometry().transform('EPSG:4326', 1);
+  return ee.Feature(geom).set({
+    'area_m2': feat.get('area_in_meters'),
+    'conf': feat.get('confidence'),
+    'plus_code': feat.get('full_plus_code')
+  });
+});
+
+// -------------------------------------------------------------
+// EXPORT TASK
+// -------------------------------------------------------------
+Export.table.toDrive({
+  collection: exportReadyBuildings,
+  description: 'Hyderabad_12Km_Building_Footprints_SHP',
+  folder: 'EarthEngine_Exports',
+  fileNamePrefix: 'Hyderabad_12Km_Open_Buildings',
+  fileFormat: 'SHP',
+  selectors: ['area_m2', 'conf', 'plus_code']
+});
