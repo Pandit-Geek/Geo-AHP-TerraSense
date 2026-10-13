@@ -1,0 +1,96 @@
+// =========================================================================
+// SENTINEL-2 10M LULC (DYNAMIC WORLD) TIME SERIES (2020 - 2025)
+// Target City: Hyderabad (25km Buffer)
+// =========================================================================
+
+// 1. Define Study Area
+var aoi = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Dynamic World 9 Official Classes & Hex Palette:
+// 0: Water (#419BDF), 1: Trees (#397D49), 2: Grass (#88B053), 3: Flooded veg (#7A87C6)
+// 4: Crops (#E49635), 5: Shrub & scrub (#DFC35A), 6: Built Area (#C4281B), 
+// 7: Bare ground (#A59B8F), 8: Snow & ice (#B39FE1)
+var dwPalette = [
+  '#419BDF', '#397D49', '#88B053', '#7A87C6', 
+  '#E49635', '#DFC35A', '#C4281B', '#A59B8F', '#B39FE1'
+];
+var dwVisParams = {min: 0, max: 8, palette: dwPalette};
+
+// -------------------------------------------------------------------------
+// 2. FUNCTION TO EXTRACT ANNUAL COMPOSITE (MODE LULC CLASS)
+// -------------------------------------------------------------------------
+function getAnnualLulc(year) {
+  var startDate = ee.Date.fromYMD(year, 1, 1);
+  var endDate   = ee.Date.fromYMD(year, 12, 31);
+  
+  // Filter Dynamic World Collection for the target year
+  var dw = ee.ImageCollection('GOOGLE/DYNAMICWORLD/V1')
+    .filterBounds(aoi)
+    .filterDate(startDate, endDate)
+    .select('label')
+    .reduce(ee.Reducer.mode()) // Extract most frequent land cover per pixel
+    .clip(aoi)
+    .rename('LULC_' + year);
+    
+  return dw;
+}
+
+// -------------------------------------------------------------------------
+// 3. GENERATE & VISUALIZE EACH YEAR (2020 - 2025)
+// -------------------------------------------------------------------------
+var years = [2020, 2021, 2022, 2023, 2024, 2025];
+var crsOut = 'EPSG:4326';
+
+years.forEach(function(yr) {
+  var lulcImg = getAnnualLulc(yr);
+  
+  // Add to Map (Only 2025 visible by default; toggle others in Layer Manager)
+  var isVisible = (yr === 2025);
+  Map.addLayer(lulcImg, dwVisParams, 'Hyderabad_LULC_10m_' + yr, isVisible);
+  
+  // Register Task for Drive Export
+  Export.image.toDrive({
+    image: lulcImg,
+    description: 'Hyderabad_LULC_10m_' + yr,
+    folder: '03_AHP_Outputs',
+    scale: 10,
+    crs: crsOut,
+    region: aoi,
+    maxPixels: 1e9
+  });
+});
+
+// -------------------------------------------------------------------------
+// 4. MAP LEGEND
+// -------------------------------------------------------------------------
+var legend = ui.Panel({
+  style: {
+    position: 'bottom-left',
+    padding: '8px 15px'
+  }
+});
+
+var legendTitle = ui.Label({
+  value: 'Sentinel-2 LULC Classes',
+  style: {fontWeight: 'bold', fontSize: '13px', margin: '0 0 4px 0'}
+});
+legend.add(legendTitle);
+
+var names = ['Water', 'Trees', 'Grass', 'Flooded Veg', 'Crops', 'Shrub', 'Built Area', 'Bare Ground'];
+var colors = ['#419BDF', '#397D49', '#88B053', '#7A87C6', '#E49635', '#DFC35A', '#C4281B', '#A59B8F'];
+
+for (var i = 0; i < names.length; i++) {
+  var entry = ui.Panel({style: {margin: '2px 0'}});
+  var colorBox = ui.Label({
+    style: {backgroundColor: colors[i], padding: '6px 10px', margin: '0 6px 0 0'}
+  });
+  var labelText = ui.Label({value: names[i], style: {fontSize: '11px'}});
+  entry.add(colorBox);
+  entry.add(labelText);
+  legend.add(entry);
+}
+
+Map.add(legend);
+
+print('⚙️ 6 Export tasks generated (2020 to 2025). Open the "Tasks" panel on the upper-right to run downloads.');
