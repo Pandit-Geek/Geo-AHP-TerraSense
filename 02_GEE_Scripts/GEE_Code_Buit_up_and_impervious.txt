@@ -1,0 +1,126 @@
+// =========================================================================
+// SENTINEL-2 L2A: LULC, IMPERVIOUS SURFACES & NDBI ENGINE
+// =========================================================================
+
+// 1. Study Area (Hyderabad Centroid 25km Buffer)
+var aoi = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Normalization Helper
+var minMaxNorm = function(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  return (positiveRelationship ? norm : ee.Image(1).subtract(norm)).unmask(0.5);
+};
+
+// -------------------------------------------------------------------------
+// 2. CLOUD-MASKED SENTINEL-2 L2A COMPOSITE (10m)
+// -------------------------------------------------------------------------
+function maskS2clouds(image) {
+  var qa = image.select('QA60');
+  var cloudBitMask = 1 << 10;
+  var cirrusBitMask = 1 << 11;
+  var mask = qa.bitwiseAnd(cloudBitMask).eq(0)
+    .and(qa.bitwiseAnd(cirrusBitMask).eq(0));
+  return image.updateMask(mask).divide(10000); // Scale to 0-1 reflectance
+}
+
+var s2 = ee.ImageCollection('COPERNICUS/S2_SR_HARMONIZED')
+  .filterBounds(aoi)
+  .filterDate('2025-01-01', '2025-10-31')
+  .filter(ee.Filter.lt('CLOUDY_PIXEL_PERCENTAGE', 25))
+  .map(maskS2clouds)
+  .median()
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 3. DERIVE INDICES: NDVI, NDWI & NDBI (BUILT-UP / IMPERVIOUS)
+// -------------------------------------------------------------------------
+// Normalized Difference Built-Up Index (SWIR1: B11, NIR: B8)
+var ndbi = s2.normalizedDifference(['B11', 'B8']).rename('NDBI');
+
+// Normalized Difference Vegetation Index (NIR: B8, Red: B4)
+var ndvi = s2.normalizedDifference(['B8', 'B4']).rename('NDVI');
+
+// Continuous Impervious Surface Fraction (ISF Proxy)
+// Concrete/Built surfaces have High NDBI and Low NDVI: (NDBI - NDVI)
+var imperviousIndex = ndbi.subtract(ndvi).rename('Impervious_Index');
+
+// Normalized Impervious Surface Score (0 = completely natural/permeable, 1 = dense built concrete)
+var normImpervious = minMaxNorm(imperviousIndex, -0.3, 0.4, true)
+  .rename('Hyderabad_Norm_Impervious_Score')
+  .clip(aoi);
+
+// Binary Impervious Mask (Threshold NDBI > 0 & NDVI < 0.25)
+var binaryImpervious = ndbi.gt(0).and(ndvi.lt(0.25)).unmask(0)
+  .rename('Hyderabad_Impervious_Mask')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 4. MAP VISUALIZATIONS (EXACT MATCHING LAYER NAMES)
+// -------------------------------------------------------------------------
+// Sentinel-2 True Color (RGB: B4, B3, B2)
+Map.addLayer(s2.select(['B4', 'B3', 'B2']), {min: 0.0, max: 0.3}, 'Hyderabad_Sentinel2_TrueColor_10m', false);
+
+// Sentinel-2 False Color Urban/Vegetation (B8, B4, B3 - Vegetation is red, Urban is cyan/grey)
+Map.addLayer(s2.select(['B8', 'B4', 'B3']), {min: 0.0, max: 0.4}, 'Hyderabad_Sentinel2_FalseColor_10m', false);
+
+// Continuous Impervious Score (Yellow: Low / Permeable -> Red / Purple: Dense Impervious)
+var impPalette = ['#ffffcc', '#ffeda0', '#fed976', '#feb24c', '#fd8d3c', '#f03b20', '#bd0026', '#800026'];
+Map.addLayer(normImpervious, {min: 0.1, max: 0.9, palette: impPalette}, 'Hyderabad_Norm_Impervious_Score_10m', true);
+
+// Binary Impervious Footprint (Concrete & Built Structures)
+Map.addLayer(binaryImpervious.selfMask(), {palette: ['#e31a1c']}, 'Hyderabad_Impervious_Mask_10m', true);
+
+// Raw NDBI
+Map.addLayer(ndbi, {min: -0.3, max: 0.3, palette: ['blue', 'white', 'red']}, 'Hyderabad_NDBI_BuiltUp_10m', false);
+
+// -------------------------------------------------------------------------
+// 5. TASKS PANEL EXPORTS (10M RESOLUTION)
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Task 1: Normalized Impervious Score (0 to 1 continuous raster)
+Export.image.toDrive({
+  image: normImpervious,
+  description: 'Hyderabad_Norm_Impervious_Score_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 2: Binary Impervious Surface Mask
+Export.image.toDrive({
+  image: binaryImpervious,
+  description: 'Hyderabad_Impervious_Mask_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 3: Raw NDBI Built-up Raster
+Export.image.toDrive({
+  image: ndbi,
+  description: 'Hyderabad_NDBI_BuiltUp_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 4: Sentinel-2 Cloud-Free True Color Composite (Bands 4, 3, 2)
+Export.image.toDrive({
+  image: s2.select(['B4', 'B3', 'B2']),
+  description: 'Hyderabad_Sentinel2_RGB_10m',
+  folder: '03_AHP_Outputs',
+  scale: 10,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('✅ Sentinel-2 L2A Impervious and Urban surfaces loaded. Check the Tasks panel to run exports.');
