@@ -1,0 +1,77 @@
+// =========================================================================
+// TOPOGRAPHIC WETNESS INDEX (RAW TWI)
+// Master Study Area: Hyderabad 12 km Asset Boundary
+// =========================================================================
+
+// 1. Ingest Study Area Asset
+var aoi = ee.FeatureCollection('projects/code4nature/assets/Hyderabad_Buffer_12Km').geometry();
+Map.centerObject(aoi, 12);
+
+// -------------------------------------------------------------------------
+// 2. ELEVATION & SLOPE (NASADEM 30m - Hydrologically Consistent)
+// -------------------------------------------------------------------------
+var dem = ee.Image('NASA/NASADEM_HGT/001').select('elevation');
+
+// Calculate slope in radians directly from the single-image asset
+var slopeDeg = ee.Terrain.slope(dem);
+var slopeRad = slopeDeg.multiply(Math.PI / 180.0);
+
+// Set minimum slope floor (0.005 rad ≈ 0.28°) to eliminate division by zero on flat plains
+var tanSlope = slopeRad.tan().max(0.005);
+
+// -------------------------------------------------------------------------
+// 3. CONTRIBUTING DRAINAGE AREA (HydroSHEDS Flow Accumulation)
+// -------------------------------------------------------------------------
+// 15-arc-second flow accumulation count (number of upstream cells)
+var flowAcc = ee.Image('WWF/HydroSHEDS/15ACC').select('b1');
+
+// Convert accumulation cells to specific catchment area (a = Area / contour_width)
+// Cell area at Hyderabad latitude (~17.4° N) is approx 440m x 440m ≈ 193,600 m²
+var cellAreaM2 = 193600.0;
+var contourWidth = 30.0;
+
+// Specific catchment area 'a' (m²/m)
+var sca = flowAcc.max(1).multiply(cellAreaM2).divide(contourWidth);
+
+// -------------------------------------------------------------------------
+// 4. RAW TWI CALCULATION: TWI = ln(a / tan(beta))
+// -------------------------------------------------------------------------
+var twi = sca.divide(tanSlope).log()
+  .rename('Hyderabad_TWI_30m')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 5. MAP DISPLAY & PALETTE
+// -------------------------------------------------------------------------
+// Typical TWI values range from 5 (ridges/steep dry slopes) to 18+ (valleys/swales)
+var twiVis = {
+  min: 7.0,
+  max: 18.0,
+  palette: [
+    '#d73027', // Deep Red (High dry ridges / low TWI)
+    '#fc8d59', // Orange
+    '#fee08b', // Yellow
+    '#e0f3f8', // Pale Blue
+    '#91bfdb', // Mid Blue
+    '#4575b4', // Dark Blue (Natural urban sinks, drainages, valley bottoms)
+    '#081d58'  // Deep Navy
+  ]
+};
+
+Map.addLayer(twi, twiVis, 'Hyderabad_TWI_30m', true);
+Map.addLayer(ee.Image().paint(aoi, 1, 2), {palette: ['#000000']}, '12km Boundary', true);
+
+// -------------------------------------------------------------------------
+// 6. EXPORT TASK TO GOOGLE DRIVE
+// -------------------------------------------------------------------------
+Export.image.toDrive({
+  image: twi,
+  description: 'Hyderabad_TWI_30m',
+  folder: '01_Topographic_Parameters',
+  scale: 30,
+  crs: 'EPSG:4326',
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('✅ Raw TWI calculated and visualized. Click Run on the Tasks panel to download the raster.');
