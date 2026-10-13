@@ -74,7 +74,7 @@ During development, the team refined the framework to improve academic rigor, sp
 | Aspect | Inception Report Baseline | Final Deployed Submission | Strategic Advantage and Justification |
 |---|---|---|---|
 | **Data Granularity** | 4 simplified core datasets | **24 criteria layers** across 3 AHP dimensions | Captures micro-topographic pooling, thermal stress, and soil infiltration in greater detail. |
-| **Criteria Weights** | High-level component estimates | **Eigenvector-derived weights** with consistency ratio \(CR < 0.10\) | Checks pairwise comparison matrix consistency before overlay calculations. |
+| **Criteria Weights** | High-level component estimates | **Eigenvector-derived weights** with consistency ratio $CR < 0.10$ | Checks pairwise comparison matrix consistency before overlay calculations. |
 | **Hazard Modeling** | Static rainfall depth | **USDA SCS Curve Number direct-runoff model**, TWI, and Musi River inundation | Represents runoff generation and surface permeability rather than rainfall alone. |
 | **Socio-Economic Exposure** | Basic population grid | **LST thermal burden, income (PCI), GDDP, and infrastructure buffers** | Considers compound vulnerabilities where flood risk intersects with heat and lower income. |
 | **User Access** | Desktop GIS workflows | **Google Earth Engine web app** with direct GeoTIFF downloads | Gives city planners access to an interactive dashboard without requiring desktop GIS software. |
@@ -179,21 +179,21 @@ Each pairwise comparison matrix was evaluated using the **principal eigenvector 
 
 ### Mathematical formulation
 
-\[
+$$
 \mathbf{A}\mathbf{w} = \lambda_{\max}\mathbf{w}
-\]
+$$
 
-\[
+$$
 CI = \frac{\lambda_{\max}-n}{n-1},
-\qquad
+\\qquad
 CR = \frac{CI}{RI}
-\]
+$$
 
-Here, \(n\) is the matrix dimension, \(CI\) is the Consistency Index, \(RI\) is the Random Index, and \(CR\) is the Consistency Ratio. A pairwise comparison matrix is generally considered acceptably consistent when \(CR < 0.10\).
+Here, $n$ is the matrix dimension, $CI$ is the Consistency Index, $RI$ is the Random Index, and $CR$ is the Consistency Ratio. A pairwise comparison matrix is generally considered acceptably consistent when $CR < 0.10$.
 
 ### Calculated verification results
 
-| AHP Dimension Matrix | Dimension (n) | \(\lambda_{\max}\) | CI | CR Score | Status |
+| AHP Dimension Matrix | Dimension (n) | $\lambda_{\max}$ | CI | CR Score | Status |
 |---|---:|---:|---:|---:|---|
 | AHP 1: Hazard Subsystem | 7 | 7.087801 | 0.01463 | 0.011086 | ✅ Passed |
 | AHP 2: Vulnerability | 11 | 11.145052 | 0.01451 | 0.009606 | ✅ Passed |
@@ -211,11 +211,11 @@ The standalone **Google Earth Engine web application** provides an interactive e
 - **Real-time validation:** Checks that each category's weights sum to \(1.000\) or \(100\%\). The **Run Analysis** button is disabled when the weights are unbalanced, with a status message explaining the issue.
 - **Dynamic min-max normalization:** Rescales the output raster between 0 and 1:
 
-  \[
+  $$
   NBCRPI_{\text{Normalized}} =
   \frac{Pixel_{\text{Raw}}-Pixel_{\min}}
   {Pixel_{\max}-Pixel_{\min}}
-  \]
+  $$
 
 - **On-the-fly GeoTIFF downloads:** Provides browser download links for four output rasters: `AHP1_Hazard`, `AHP2_Vulnerability`, `AHP3_Feasibility`, and `NBCRPI_Master_Index`.
 - **Clean spatial boundaries:** Applies a master spatial mask to reduce buffer-edge artifacts and produce cleaner map boundaries over Hyderabad.
