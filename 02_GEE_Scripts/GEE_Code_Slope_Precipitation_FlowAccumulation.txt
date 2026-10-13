@@ -1,0 +1,152 @@
+// =========================================================================
+// TERRAIN, HYDROLOGY & CLIMATE ENGINE: SLOPE, FLOW ACCUMULATION & PRECIPITATION
+// =========================================================================
+
+// 1. Study Area (Hyderabad Centroid 25km Buffer)
+var aoi = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Normalization Helper
+var minMaxNorm = function(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  return (positiveRelationship ? norm : ee.Image(1).subtract(norm)).unmask(0.5);
+};
+
+// -------------------------------------------------------------------------
+// 2. SLOPE (COPERNICUS GLO-30 DEM)
+// -------------------------------------------------------------------------
+var dem = ee.ImageCollection('COPERNICUS/DEM/GLO30')
+  .filterBounds(aoi)
+  .select('DEM')
+  .mosaic()
+  .clip(aoi)
+  .rename('Elevation_m');
+
+// Terrain Slope in Degrees
+var slopeDeg = ee.Terrain.slope(dem).rename('Slope_Degrees').clip(aoi);
+
+// Standardized Slope (Lower slope = higher flood accumulation / higher NBS suitability)
+var normSlope = minMaxNorm(slopeDeg, 0, 15, false).rename('Norm_Slope_Score');
+
+// -------------------------------------------------------------------------
+// 3. FLOW ACCUMULATION (MERIT HYDRO 90m)
+// -------------------------------------------------------------------------
+// MERIT Hydro upstream drainage area ('upa' in km2)
+var meritHydro = ee.Image('MERIT/Hydro/v1_0_1')
+  .select('upa')
+  .clip(aoi);
+
+// Log-transform upstream area for visualization and multi-criteria scaling
+// log10(upa + 0.1) prevents log(0) issues
+var logFlowAcc = meritHydro.add(0.1).log10().rename('Log_Flow_Accumulation').clip(aoi);
+
+// Standardized Flow Accumulation (Higher upstream area = critical natural drainage line)
+var normFlowAcc = minMaxNorm(logFlowAcc, 0.0, 3.5, true).rename('Norm_FlowAcc_Score');
+
+// -------------------------------------------------------------------------
+// 4. PRECIPITATION (CHIRPS MONSOON ACCUMULATION)
+// -------------------------------------------------------------------------
+// Seasonal Monsoon Precipitation (June 1 to September 30, 2025)
+var chirpsMonsoon = ee.ImageCollection('UCSB-CHG/CHIRPS/DAILY')
+  .filterBounds(aoi)
+  .filterDate('2025-06-01', '2025-09-30')
+  .sum()
+  .unmask(650)
+  .clip(aoi)
+  .rename('Monsoon_Precipitation_mm');
+
+// Standardized Precipitation Hazard Score (Higher precipitation = higher runoff hazard)
+var normPrecip = minMaxNorm(chirpsMonsoon, 450, 950, true).rename('Norm_Precipitation_Score');
+
+// -------------------------------------------------------------------------
+// 5. MAP VISUALIZATIONS
+// -------------------------------------------------------------------------
+// Slope: Green (flat / high NBS potential) -> Yellow -> Red (steep)
+var slopePalette = ['#1a9641', '#a6d96a', '#ffffbf', '#fdae61', '#d7191c'];
+Map.addLayer(slopeDeg, {min: 0, max: 15, palette: slopePalette}, 'Hyderabad_Slope_Degrees_30m', true);
+
+// Flow Accumulation: White (ridges) -> Cyan -> Dark Blue (major drain channels)
+var flowPalette = ['#ffffff', '#ccebc5', '#7bccc4', '#2b8cbe', '#084081'];
+Map.addLayer(logFlowAcc, {min: 0.0, max: 3.5, palette: flowPalette}, 'Hyderabad_Flow_Accumulation_Log_90m', true);
+
+// Precipitation: Yellow (lower depth) -> Dark Blue/Purple (intense rainfall depth)
+var precipPalette = ['#ffffcc', '#a1dab4', '#41b6c4', '#225ea8', '#081d58'];
+Map.addLayer(chirpsMonsoon, {min: 500, max: 900, palette: precipPalette}, 'Hyderabad_Monsoon_Precipitation_mm', true);
+
+// Normalized Layers (Toggleable in Layer Manager)
+Map.addLayer(normSlope, {min: 0, max: 1}, 'Hyderabad_Norm_Slope_Score', false);
+Map.addLayer(normFlowAcc, {min: 0, max: 1}, 'Hyderabad_Norm_FlowAcc_Score', false);
+Map.addLayer(normPrecip, {min: 0, max: 1}, 'Hyderabad_Norm_Precipitation_Score', false);
+
+// -------------------------------------------------------------------------
+// 6. TASKS PANEL EXPORTS
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Task 1: Slope (Degrees)
+Export.image.toDrive({
+  image: slopeDeg,
+  description: 'Hyderabad_Slope_Degrees_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 2: Flow Accumulation (Log Upstream Area)
+Export.image.toDrive({
+  image: logFlowAcc,
+  description: 'Hyderabad_Flow_Accumulation_Log_90m',
+  folder: '03_AHP_Outputs',
+  scale: 90,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 3: Seasonal Monsoon Precipitation (mm)
+Export.image.toDrive({
+  image: chirpsMonsoon,
+  description: 'Hyderabad_Monsoon_Precipitation_mm',
+  folder: '03_AHP_Outputs',
+  scale: 5500, // CHIRPS native ~5.5km
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 4: Standardized Slope Score (0 to 1)
+Export.image.toDrive({
+  image: normSlope,
+  description: 'Hyderabad_Norm_Slope_Score_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 5: Standardized Flow Accumulation Score (0 to 1)
+Export.image.toDrive({
+  image: normFlowAcc,
+  description: 'Hyderabad_Norm_FlowAcc_Score_90m',
+  folder: '03_AHP_Outputs',
+  scale: 90,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 6: Standardized Precipitation Score (0 to 1)
+Export.image.toDrive({
+  image: normPrecip,
+  description: 'Hyderabad_Norm_Precipitation_Score_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30, // Resampled to 30m grid for overlay analysis
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('⚙️ 6 Export tasks registered (Raw & Normalized rasters). Run them in the Tasks panel.');
