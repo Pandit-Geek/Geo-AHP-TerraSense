@@ -1,0 +1,162 @@
+// =========================================================================
+// WATER BODIES MORPHOLOGY & PROXIMITY ENGINE (SMALL PONDS VS. LARGE LAKES)
+// =========================================================================
+
+// 1. Study Area (Hyderabad Centroid 25km Buffer)
+var aoi = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Normalization Helper (Inverted: closer to water = higher score 0 to 1)
+var minMaxNorm = function(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  return (positiveRelationship ? norm : ee.Image(1).subtract(norm)).unmask(0.5);
+};
+
+// -------------------------------------------------------------------------
+// 2. SURFACE WATER DETECTION & MORPHOLOGICAL CLASSIFICATION
+// -------------------------------------------------------------------------
+// Ingest JRC Global Surface Water (occurrence > 10%)
+var waterOccurrence = ee.Image('JRC/GSW1_4/GlobalSurfaceWater')
+  .select('occurrence')
+  .clip(aoi);
+
+var binaryWater = waterOccurrence.gt(10).unmask(0);
+
+// Morphological patch size (connected 30m pixels)
+var patchSize = binaryWater.connectedPixelCount({
+  maxSize: 600,
+  eightConnected: true
+});
+
+// Large Lakes / Major Cheruvus (>= 250 contiguous pixels, ~22.5 hectares)
+var largeLakes = binaryWater.and(patchSize.gte(250)).rename('LargeLakes');
+
+// Small Ponds / Local Inundation Sinks (between 3 and 249 contiguous pixels)
+var smallPonds = binaryWater.and(patchSize.lt(250)).and(patchSize.gte(3)).rename('SmallPonds');
+
+// -------------------------------------------------------------------------
+// 3. EUCLIDEAN DISTANCE & PROXIMITY DERIVATION
+// -------------------------------------------------------------------------
+var maxDistMeters = 3000;
+var neighborhoodPixels = 100; // Math.round(3000 / 30)
+
+// In GEE, fastDistanceTransform measures distance to pixels with value 0.
+// Setting Water Target = 0, Land = 1:
+var targetSmallPonds = ee.Image(1).where(smallPonds.eq(1), 0).clip(aoi);
+var targetLargeLakes = ee.Image(1).where(largeLakes.eq(1), 0).clip(aoi);
+
+// A. Small Ponds Dist & Proximity
+var distToSmallPonds = targetSmallPonds.fastDistanceTransform(neighborhoodPixels)
+  .sqrt()
+  .multiply(30)
+  .clamp(0, maxDistMeters)
+  .rename('DistToSmallPonds')
+  .clip(aoi);
+
+var normSmallPondProximity = minMaxNorm(distToSmallPonds, 0, 1500, false)
+  .rename('Norm_SmallPond_Proximity')
+  .clip(aoi);
+
+// B. Large Lakes Dist & Proximity
+var distToLargeLakes = targetLargeLakes.fastDistanceTransform(neighborhoodPixels)
+  .sqrt()
+  .multiply(30)
+  .clamp(0, maxDistMeters)
+  .rename('DistToLargeLakes')
+  .clip(aoi);
+
+var normLargeLakeProximity = minMaxNorm(distToLargeLakes, 0, 2500, false)
+  .rename('Norm_LargeLake_Proximity')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 4. MAP VISUALIZATIONS
+// -------------------------------------------------------------------------
+// Visual Palettes
+var lakeProximityPalette = ['#f7fcf0', '#ccebc5', '#7bccc4', '#2b8cbe', '#084081'];
+var pondProximityPalette = ['#edf8b1', '#7fcdbb', '#1d91c0', '#0c2c84'];
+
+// 1. Proximity Scores (0 to 1)
+Map.addLayer(normSmallPondProximity, {min: 0.1, max: 0.9, palette: pondProximityPalette}, 'Hyderabad_Norm_SmallPond_Proximity_30m', true);
+Map.addLayer(normLargeLakeProximity, {min: 0.1, max: 0.9, palette: lakeProximityPalette}, 'Hyderabad_Norm_LargeLake_Proximity_30m', false);
+
+// 2. Raw Distance in Meters (0 to 3000m)
+Map.addLayer(distToSmallPonds, {min: 0, max: 2000, palette: ['#081d58', '#41b6c4', '#ffffd9']}, 'Hyderabad_Dist_SmallPonds_Meters_30m', false);
+Map.addLayer(distToLargeLakes, {min: 0, max: 3000, palette: ['#081d58', '#41b6c4', '#ffffd9']}, 'Hyderabad_Dist_LargeLakes_Meters_30m', false);
+
+// 3. Binary Water Masks
+Map.addLayer(largeLakes.selfMask(), {palette: ['#08519c']}, 'Hyderabad_LargeLakes_Mask_30m', true);
+Map.addLayer(smallPonds.selfMask(), {palette: ['#00e5ff']}, 'Hyderabad_SmallPonds_Mask_30m', true);
+
+// -------------------------------------------------------------------------
+// 5. EXPORT TASKS REGISTERED IN THE TASKS PANEL
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Task 1: Normalized Small Pond Proximity (0 to 1)
+Export.image.toDrive({
+  image: normSmallPondProximity,
+  description: 'Hyderabad_Norm_SmallPond_Proximity_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 2: Normalized Large Lake Proximity (0 to 1)
+Export.image.toDrive({
+  image: normLargeLakeProximity,
+  description: 'Hyderabad_Norm_LargeLake_Proximity_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 3: Raw Distance to Small Ponds (meters)
+Export.image.toDrive({
+  image: distToSmallPonds,
+  description: 'Hyderabad_Dist_SmallPonds_Meters_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 4: Raw Distance to Large Lakes (meters)
+Export.image.toDrive({
+  image: distToLargeLakes,
+  description: 'Hyderabad_Dist_LargeLakes_Meters_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 5: Binary Mask of Small Ponds
+Export.image.toDrive({
+  image: smallPonds,
+  description: 'Hyderabad_SmallPonds_Mask_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task 6: Binary Mask of Large Lakes
+Export.image.toDrive({
+  image: largeLakes,
+  description: 'Hyderabad_LargeLakes_Mask_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('✅ 6 Water/Lake layers loaded. Check the Tasks tab on the top-right to export.');
