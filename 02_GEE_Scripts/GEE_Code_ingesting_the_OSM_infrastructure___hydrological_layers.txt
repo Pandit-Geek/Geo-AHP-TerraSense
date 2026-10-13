@@ -1,0 +1,103 @@
+// =========================================================================
+// INFRASTRUCTURE & HYDROLOGY PROXIMITY ENGINE (NATIVE & ROBUST)
+// =========================================================================
+
+// 1. Study Area (Hyderabad Centroid 25km Buffer)
+var aoi = ee.Geometry.Point([78.4867, 17.3850]).buffer(25000);
+Map.centerObject(aoi, 11);
+
+// Normalization helper
+var minMaxNorm = function(image, minVal, maxVal, positiveRelationship) {
+  var norm = image.subtract(minVal).divide(maxVal - minVal).clamp(0, 1);
+  return (positiveRelationship ? norm : ee.Image(1).subtract(norm)).unmask(0.5);
+};
+
+// 2. Hydrology Corridors (JRC Global Surface Water 30m)
+var surfaceWater = ee.Image('JRC/GSW1_4/GlobalSurfaceWater')
+  .select('occurrence')
+  .clip(aoi);
+
+// 3. Built Infrastructure & Road Corridors (ESA WorldCover 10m)
+var lulc = ee.ImageCollection('ESA/WorldCover/v100')
+  .filterBounds(aoi)
+  .first()
+  .clip(aoi);
+
+var roadBuiltMask = lulc.eq(50).unmask(0);       // Built-up & paved corridors
+var hydroMask     = surfaceWater.gt(5).unmask(0); // Surface water occurrence > 5%
+
+// 4. Euclidean Distance Buffers (meters)
+var maxBufferDist = 3000; // Search radius in meters
+
+// fastDistanceTransform calculates pixel distance across binary 1s
+var distToRoads = roadBuiltMask.fastDistanceTransform(maxBufferDist / 30)
+  .sqrt()
+  .multiply(30)
+  .clamp(0, maxBufferDist)
+  .rename('DistRoads')
+  .clip(aoi);
+
+var distToHydro = hydroMask.fastDistanceTransform(maxBufferDist / 30)
+  .sqrt()
+  .multiply(30)
+  .clamp(0, maxBufferDist)
+  .rename('DistHydro')
+  .clip(aoi);
+
+// 5. Normalization (Proximity = Higher NBS Suitability)
+var normRoadProximity  = minMaxNorm(distToRoads, 0, 1500, false);
+var normHydroProximity = minMaxNorm(distToHydro, 0, 2500, false);
+
+var dimensionInfrastructure = normRoadProximity.multiply(0.5)
+  .add(normHydroProximity.multiply(0.5))
+  .rename('DimensionInfrastructure')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 6. VISUALIZATION
+// -------------------------------------------------------------------------
+Map.addLayer(distToRoads, {min: 0, max: 1500, palette: ['black', 'yellow', 'white']}, 'Distance to Road Corridors (m)', false);
+Map.addLayer(distToHydro, {min: 0, max: 2000, palette: ['blue', 'cyan', 'white']}, 'Distance to Waterways (m)', false);
+
+// Rendered active and visible by default with optimized color ramp
+Map.addLayer(dimensionInfrastructure, {min: 0.2, max: 0.8, palette: ['#edf8b1', '#7fcdbb', '#2c7fb8']}, 'Infrastructure & Hydro Proximity Score', true);
+
+// -------------------------------------------------------------------------
+// 7. TASK PANEL EXPORTS
+// -------------------------------------------------------------------------
+var crsOut = 'EPSG:4326';
+
+// Task: Composite Infrastructure & Hydro Score Raster
+Export.image.toDrive({
+  image: dimensionInfrastructure,
+  description: 'Hyderabad_Norm_Infrastructure_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task: Raw Distance to Road Corridors
+Export.image.toDrive({
+  image: distToRoads,
+  description: 'Hyderabad_Dist_Roads_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+// Task: Raw Distance to Water Corridors
+Export.image.toDrive({
+  image: distToHydro,
+  description: 'Hyderabad_Dist_Hydro_30m',
+  folder: '03_AHP_Outputs',
+  scale: 30,
+  crs: crsOut,
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('⚙️ Tasks registered. Open the "Tasks" panel on the upper-right to run exports.');
