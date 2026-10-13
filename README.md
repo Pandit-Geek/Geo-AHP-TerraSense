@@ -184,8 +184,10 @@ $$
 $$
 
 $$
-CI = \frac{\lambda_{\max}-n}{n-1},
-\\qquad
+CI = \frac{\lambda_{\max} - n}{n - 1}
+$$
+
+$$
 CR = \frac{CI}{RI}
 $$
 
