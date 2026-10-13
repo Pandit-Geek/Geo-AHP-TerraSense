@@ -1,0 +1,178 @@
+# ==============================================================================
+# Geo-AHP: Nature-Based Climate Resilience (NBCR)
+# ASCII Reclassification Rules for Desktop GIS (ArcGIS Pro / QGIS)
+# Scale: 1 (Very Low Priority) to 5 (Very High Priority for NbS Intervention)
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# AHP 1: HAZARD & HYDROLOGIC SUBSYSTEM
+# ------------------------------------------------------------------------------
+# Precipitation Depth (PRC) [mm]
+0 600 : 1
+600 700 : 2
+700 780 : 3
+780 860 : 4
+860 2000 : 5
+
+# SCS Direct Runoff Depth (ROF) [mm]
+0 200 : 1
+200 350 : 2
+350 480 : 3
+480 600 : 4
+600 1500 : 5
+
+# Flow Accumulation Log10 (FLA)
+-9999 0.5 : 1
+0.5 1.2 : 2
+1.2 2.0 : 3
+2.0 2.8 : 4
+2.8 10.0 : 5
+
+# Distance to Historical Flood Inundation Spots (FLD) [m] (Inverse)
+0 250 : 5
+250 500 : 4
+500 1000 : 3
+1000 2000 : 2
+2000 50000 : 1
+
+# Distance to Waterbodies / Riparian Buffer (WBD) [m] (Inverse)
+0 100 : 5
+100 250 : 4
+250 500 : 3
+500 1000 : 2
+1000 50000 : 1
+
+# Musi River Hydrodynamic Inundation Depth (MSI) [m]
+0 1.0 : 1
+1.0 3.0 : 2
+3.0 6.0 : 3
+6.0 10.0 : 4
+10.0 50.0 : 5
+
+# Topographic Wetness Index (TWI)
+0 11.0 : 1
+11.0 13.0 : 2
+13.0 17.0 : 3
+17.0 20.0 : 4
+20.0 50.0 : 5
+
+# ------------------------------------------------------------------------------
+# AHP 2: SOCIO-ECONOMIC VULNERABILITY SUBSYSTEM
+# ------------------------------------------------------------------------------
+# Population Density Exposure (POP) [people/100m grid cell]
+0 20 : 1
+20 60 : 2
+60 120 : 3
+120 200 : 4
+200 10000 : 5
+
+# Proximity to Informal Slum Settlements (SLM) [m] (Inverse)
+0 100 : 5
+100 250 : 4
+250 500 : 3
+500 1000 : 2
+1000 50000 : 1
+
+# Proximity to Primary Health Centres (PHC) [m] (Inverse)
+0 250 : 5
+250 500 : 4
+500 1000 : 3
+1000 2000 : 2
+2000 50000 : 1
+
+# Proximity to Major Hospitals (HSP) [m] (Inverse)
+0 250 : 5
+250 500 : 4
+500 1000 : 3
+1000 2000 : 2
+2000 50000 : 1
+
+# Proximity to Educational Facilities (SCH) [m] (Inverse)
+0 150 : 5
+150 300 : 4
+300 600 : 3
+600 1200 : 2
+1200 50000 : 1
+
+# Proximity to Primary Road Corridors (ROD) [m] (Inverse)
+0 50 : 5
+50 150 : 4
+150 300 : 3
+300 1000 : 2
+1000 50000 : 1
+
+# Proximity to Railway Lines (RLW) [m] (Inverse)
+0 50 : 5
+50 150 : 4
+150 300 : 3
+300 1000 : 2
+1000 50000 : 1
+
+# Ward Per Capita Income (PCI) [INR Lakhs] (Inverse)
+0 4.0 : 5
+4.0 5.0 : 4
+5.0 6.0 : 3
+6.0 8.0 : 2
+8.0 100.0 : 1
+
+# Ward Gross District Domestic Product (GDP) [INR Thousand Crores]
+0 80.0 : 1
+80.0 100.0 : 2
+100.0 150.0 : 3
+150.0 200.0 : 4
+200.0 1000.0 : 5
+
+# Land Surface Temperature (LST) [°C]
+-50.0 33.0 : 1
+33.0 37.0 : 2
+37.0 41.0 : 3
+41.0 45.0 : 4
+45.0 80.0 : 5
+
+# Transit Node Kernel Density (TRN)
+0 5.0 : 1
+5.0 10.0 : 2
+10.0 20.0 : 3
+20.0 30.0 : 4
+30.0 100.0 : 5
+
+# ------------------------------------------------------------------------------
+# AHP 3: NATURE-BASED FEASIBILITY SUBSYSTEM
+# ------------------------------------------------------------------------------
+# Proximity to Public Open Spaces (OPS) [m] (Inverse)
+0 100 : 5
+100 300 : 4
+300 600 : 3
+600 1000 : 2
+1000 50000 : 1
+
+# Proximity to Urban Parks & Greenery (PRK) [m] (Inverse)
+0 100 : 5
+100 300 : 4
+300 600 : 3
+600 1000 : 2
+1000 50000 : 1
+
+# Proximity to Storm Drainage Corridors / Nalas (DRN) [m] (Inverse)
+0 50 : 5
+50 150 : 4
+150 300 : 3
+300 600 : 2
+600 50000 : 1
+
+# Pervious Surface Footprint (PRV) [Binary Mask]
+0 : 1
+1 : 5
+
+# Terrain Slope Gradient (SLP) [Degrees]
+0 2.0 : 5
+2.0 5.0 : 4
+5.0 10.0 : 3
+10.0 15.0 : 2
+15.0 90.0 : 1
+
+# Hydrologic Soil Groups (HSG) [USDA Textural Class]
+1 : 5   # Group A (High infiltration: Sand, loamy sand)
+2 : 4   # Group B (Moderate: Sandy loam, loam)
+3 : 2   # Group C (Low: Silt loam, sandy clay loam)
+4 : 1   # Group D (Very low infiltration: Heavy clay, impervious subgrade)
