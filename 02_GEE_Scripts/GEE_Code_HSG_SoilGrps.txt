@@ -1,0 +1,76 @@
+// =========================================================================
+// HYDROLOGIC SOIL GROUPS (HSG: 1=A, 2=B, 3=C, 4=D)
+// Master Study Area: Hyderabad 12 km Asset Boundary
+// =========================================================================
+
+// 1. Ingest Study Area Asset
+var aoi = ee.FeatureCollection('projects/code4nature/assets/Hyderabad_Buffer_12Km').geometry();
+Map.centerObject(aoi, 12);
+
+// -------------------------------------------------------------------------
+// 2. INGEST OFFICIAL SOIL TEXTURE FRACTIONS (OpenLandMap 250m)
+// -------------------------------------------------------------------------
+// Clay content (%) at 0 cm depth (Band 'b0')
+var clay = ee.Image('OpenLandMap/SOL/SOL_CLAY-WFRACTION_USDA-3A1A1A_M/v02')
+  .select('b0')
+  .clip(aoi);
+
+// Sand content (%) at 0 cm depth (Band 'b0')
+var sand = ee.Image('OpenLandMap/SOL/SOL_SAND-WFRACTION_USDA-3A1A1A_M/v02')
+  .select('b0')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 3. USDA NRCS HSG CLASSIFICATION ENGINE
+// -------------------------------------------------------------------------
+// Group A (1): High infiltration / Low runoff -> Sand > 50% and Clay < 10%
+var groupA = sand.gt(50).and(clay.lt(10));
+
+// Group D (4): Very slow infiltration / High runoff -> Clay > 40%
+var groupD = clay.gt(40);
+
+// Group C (3): Moderately low infiltration -> Clay between 20% and 40%
+var groupC = clay.gte(20).and(clay.lte(40)).and(groupD.not());
+
+// Group B (2): Moderate infiltration -> Loam / sandy loam (remaining soil pixels)
+var groupB = groupA.not().and(groupC.not()).and(groupD.not());
+
+// Synthesize into discrete raster (1 = A, 2 = B, 3 = C, 4 = D)
+var hsg = ee.Image(0)
+  .where(groupA, 1)
+  .where(groupB, 2)
+  .where(groupC, 3)
+  .where(groupD, 4)
+  .rename('Hyderabad_HSG')
+  .clip(aoi);
+
+// -------------------------------------------------------------------------
+// 4. MAP VISUALIZATION
+// -------------------------------------------------------------------------
+// Class 1 (A): Dark Green (High infiltration / Rain gardens, swales)
+// Class 2 (B): Light Green (Moderate infiltration)
+// Class 3 (C): Orange (Slow infiltration)
+// Class 4 (D): Red (Clay / High surface runoff generation)
+var hsgVis = {
+  min: 1,
+  max: 4,
+  palette: ['#1a9641', '#a6d96a', '#fdae61', '#d7191c']
+};
+
+Map.addLayer(hsg, hsgVis, 'Hyderabad_HSG (1=A, 2=B, 3=C, 4=D)', true);
+Map.addLayer(ee.Image().paint(aoi, 1, 2), {palette: ['#000000']}, '12km Boundary', true);
+
+// -------------------------------------------------------------------------
+// 5. EXPORT TASK TO DRIVE
+// -------------------------------------------------------------------------
+Export.image.toDrive({
+  image: hsg.toByte(),
+  description: 'Hyderabad_HSG_30m',
+  folder: '02_Hydrological_Parameters',
+  scale: 30, // Resampled to match your 30m grid
+  crs: 'EPSG:4326',
+  region: aoi,
+  maxPixels: 1e9
+});
+
+print('✅ HSG raster (Classes 1:A, 2:B, 3:C, 4:D) generated. Check the Tasks tab.');
