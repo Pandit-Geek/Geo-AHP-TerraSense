@@ -19,7 +19,7 @@
 
 ### 📍 **Target Area:** Greater Hyderabad Municipal Corporation (GHMC), Telangana, India
 
-### 👥 **Team TerraSense:** Prachi Yadav | Suraj Vekhande (Lead) | Aditi Chakradhari
+### 👥 **Team TerraSense:** Prachi Yadav (Lead) | Suraj Vekhande | Aditi Chakradhari
 
 [🌐 Launch Live Interactive GEE App](https://geejavascriptcode.users.earthengine.app/view/terrasense-nbcr) • [📁 Download Raster Assets (Google Drive)](https://drive.google.com/drive/folders/14dEnok17cJON7phxyG8L3wkMXf3H9wSu?usp=sharing)
 
