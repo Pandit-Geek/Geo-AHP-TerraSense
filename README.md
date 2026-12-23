@@ -219,11 +219,11 @@ The standalone **Google Earth Engine web application** provides an interactive e
 - **Real-time validation:** Checks that each category's weights sum to \(1.000\) or \(100\%\). The **Run Analysis** button is disabled when the weights are unbalanced, with a status message explaining the issue.
 - **Dynamic min-max normalization:** Rescales the output raster between 0 and 1:
 
-  $$
-  NBCRPI_{\text{Normalized}} =
-  \frac{Pixel_{\text{Raw}}-Pixel_{\min}}
-  {Pixel_{\max}-Pixel_{\min}}
-  $$
+$$
+NBCRPI_{\text{Normalized}} =
+\frac{Pixel_{\text{Raw}}-Pixel_{\min}}
+{Pixel_{\max}-Pixel_{\min}}
+$$
 
 - **On-the-fly GeoTIFF downloads:** Provides browser download links for four output rasters: `AHP1_Hazard`, `AHP2_Vulnerability`, `AHP3_Feasibility`, and `NBCRPI_Master_Index`.
 - **Clean spatial boundaries:** Applies a master spatial mask to reduce buffer-edge artifacts and produce cleaner map boundaries over Hyderabad.
